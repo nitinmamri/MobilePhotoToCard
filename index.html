@@ -1,0 +1,1601 @@
+<html lang="en"><head>
+    <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>NITIN STUDIO | Aadhar, PAN, ID Card Print on A4</title>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+    // Define onOpenCvReady globally before the OpenCV script loads
+    window.onOpenCvReady = function() {
+            console.log("OpenCV.js is ready");
+            if (typeof state !== 'undefined') {
+                state.isCvReady = true;
+            }
+            const status = document.getElementById('cv-status');
+            if (status) {
+                status.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i> Engine Ready';
+                status.classList.remove('text-amber-600', 'bg-amber-50');
+                status.classList.add('text-emerald-600', 'bg-emerald-50');
+                if (window.lucide) lucide.createIcons();
+            }
+        };
+    </script>
+    
+    <script async="" src="https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js" type="text/javascript" onload="onOpenCvReady();"></script>
+    <script>
+        // Timeout check for local users
+        setTimeout(() => {
+            if (typeof cv === 'undefined' || !window.state || !window.state.isCvReady) {
+                const status = document.getElementById('cv-status');
+                if (status && status.innerText.includes('Loading')) {
+                    status.innerHTML = '<i data-lucide="alert-circle" class="w-4 h-4"></i> Slow Connection...';
+                    console.warn("OpenCV.js is taking longer than expected to load. Please check your internet connection.");
+                }
+            }
+        }, 10000);
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .canvas-container { position: relative; display: inline-block; }
+        .corner-handle {
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            border: 2px solid white;
+            border-radius: 50%;
+            position: absolute;
+            cursor: move;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .corner-handle:hover { background: #2563eb; scale: 1.1; }
+        .crop-overlay {
+            position: absolute;
+            pointer-events: none;
+            border: 2px dashed #3b82f6;
+            z-index: 5;
+        }
+        .step-transition { transition: all 0.3s ease-in-out; }
+        .hidden-step { display: none; opacity: 0; transform: translateY(10px); }
+        .active-step { display: block; opacity: 1; transform: translateY(0); }
+        
+        @media print {
+            @page {
+                size: A4;
+                margin: 0;
+            }
+            body { 
+                background: white !important; 
+                margin: 0 !important; 
+                padding: 0 !important; 
+            }
+            .no-print {
+                display: none !important;
+            }
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: none !important;
+                width: 100% !important;
+            }
+            #step-3 {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #a4-page {
+                position: absolute !important;
+                top: 0 !important;
+                left: 0 !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                transform: none !important;
+                border: none !important;
+                background: white !important;
+            }
+            #print-content { 
+                padding: 15mm !important; 
+                display: flex !important;
+                /* Removed flex-direction: column to allow JS classes to work */
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 10mm !important;
+            }
+            #print-content img {
+                display: block !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+        }
+        
+        .btn-hover-effect {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-hover-effect:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px rgba(59, 130, 246, 0.5);
+        }
+        .btn-hover-effect:active {
+            transform: translateY(0);
+        }
+    </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;
+    --tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;
+    --tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;
+    --tw-scale-y:1;
+    --tw-pan-x: ;--tw-pan-y: ;
+    --tw-pinch-zoom: ;
+    --tw-scroll-snap-strictness:proximity;
+    --tw-gradient-from-position: ;
+    --tw-gradient-via-position: ;
+    -tw-gradient-to-position: 
+    --tw-ordinal ;--tw-slashed-zero: ;
+    --tw-numeric-figure: ;
+    --tw-numeric-spacing: ;
+    --tw-numeric-fraction: ;
+    --tw-ring-inset: ;
+    --tw-ring-offset-width:0px;
+    --tw-ring-offset-color:#fff;
+    --tw-ring-color:rgb(59 130 246 / 0.5);
+    --tw-ring-offset-shadow:0 0 #0000;
+    --tw-ring-shadow:0 0 #0000;
+    --tw-shadow:0 0 #0000;
+    --tw-shadow-colored:0 0 #0000;
+    --tw-blur: ;--tw-brightness: ;
+    --tw-contrast: ;--tw-grayscale: ;
+    --tw-hue-rotate: ;--tw-invert: ;
+    --tw-saturate: ;--tw-sepia: ;
+    --tw-drop-shadow: ;
+    --tw-backdrop-blur: ;
+    --tw-backdrop-brightness: ;
+    --tw-backdrop-contrast: ;
+    --tw-backdrop-grayscale: ;
+    --tw-backdrop-hue-rotate: ;
+    --tw-backdrop-invert: ;
+    --tw-backdrop-opacity: ;
+    --tw-backdrop-saturate: ;
+    --tw-backdrop-sepia: ;
+    --tw-contain-size: ;
+    --tw-contain-layout: ;
+    --tw-contain-paint: ;
+    --tw-contain-style: }::backdrop{--tw-border-spacing-x:0;
+    --tw-border-spacing-y:0;
+    --tw-translate-x:0;
+    --tw-translate-y:0;
+    --tw-rotate:0;--tw-skew-x:0;
+    --tw-skew-y:0;--tw-scale-x:1;
+    --tw-scale-y:1;--tw-pan-x: ;
+    --tw-pan-y: ;--tw-pinch-zoom: ;
+    --tw-scroll-snap-strictness:proximity;
+    --tw-gradient-from-position: ;
+    --tw-gradient-via-position: ;
+    --tw-gradient-to-position: ;
+    --tw-ordinal: ;--tw-slashed-zero: ;
+    --tw-numeric-figure: ;
+    --tw-numeric-spacing: ;
+    --tw-numeric-fraction: ;
+    --tw-ring-inset: ;
+    --tw-ring-offset-width:0px;
+    --tw-ring-offset-color:#fff;
+    --tw-ring-color:rgb(59 130 246 / 0.5);
+    --tw-ring-offset-shadow:0 0 #0000;
+    --tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;
+    --tw-shadow-colored:0 0 #0000;
+    --tw-blur: ;--tw-brightness: ;
+    --tw-contrast: ;--tw-grayscale: ;
+    --tw-hue-rotate: ;--tw-invert: ;
+    --tw-saturate: ;
+    --tw-sepia: ;
+    --tw-drop-shadow: ;
+    --tw-backdrop-blur: ;
+    --tw-backdrop-brightness: ;
+    --tw-backdrop-contrast: ;
+    --tw-backdrop-grayscale: ;
+    --tw-backdrop-hue-rotate: ;
+    --tw-backdrop-invert: ;
+    --tw-backdrop-opacity: ;
+    --tw-backdrop-saturate: ;
+    --tw-backdrop-sepia: ;
+    --tw-contain-size: ;
+    --tw-contain-layout: ;
+    --tw-contain-paint: ;
+    --tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;
+    -webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, 
+    system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", 
+    "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;
+    -webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],
+    button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,
+    img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.container{width:100%}@media (min-width: 640px){.container{max-width:640px}}@media (min-width: 768px){.container{max-width:768px}}@media (min-width: 1024px){.container{max-width:1024px}}@media (min-width: 1280px){.container{max-width:1280px}}@media (min-width: 1536px){.container{max-width:1536px}}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border-width:0}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-0{bottom:0px}.bottom-10{bottom:2.5rem}.bottom-6{bottom:1.5rem}.left-0{left:0px}.left-1\/2{left:50%}.left-10{left:2.5rem}.right-0{right:0px}.right-10{right:2.5rem}.right-2{right:0.5rem}.right-6{right:1.5rem}.top-0{top:0px}.top-1\/2{top:50%}.top-10{top:2.5rem}.top-2{top:0.5rem}.top-6{top:1.5rem}.z-0{z-index:0}.z-10{z-index:10}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.mb-10{margin-bottom:2.5rem}.mb-12{margin-bottom:3rem}.mb-16{margin-bottom:4rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mb-6{margin-bottom:1.5rem}.mt-1{margin-top:0.25rem}.mt-10{margin-top:2.5rem}.mt-16{margin-top:4rem}.mt-2{margin-top:0.5rem}.mt-6{margin-top:1.5rem}.block{display:block}.inline-block{display:inline-block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.aspect-\[1\.58\/1\]{aspect-ratio:1.58/1}.h-0\.5{height:0.125rem}.h-1\.5{height:0.375rem}.h-14{height:3.5rem}.h-16{height:4rem}.h-2{height:0.5rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-72{height:18rem}.h-8{height:2rem}.h-80{height:20rem}.h-full{height:100%}.max-h-\[700px\]{max-height:700px}.min-h-screen{min-height:100vh}.min-h-\[500px\]{min-height:500px}.min-h-\[600px\]{min-height:600px}.w-0{width:0px}.w-14{width:3.5rem}.w-2{width:0.5rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-72{width:18rem}.w-8{width:2rem}.w-80{width:20rem}.w-9{width:2.25rem}.w-full{width:100%}.w-px{width:1px}.max-w-2xl{max-width:42rem}.max-w-4xl{max-width:56rem}.max-w-5xl{max-width:64rem}.max-w-7xl{
+  max-width: 80rem;
+  background: #aed6fa;
+}
+
+.max-w-xl{
+  max-width: 36rem;
+  background: #1b67aa;
+}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.flex-\[2\]{flex:2}.origin-top{transform-origin:top}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@keyframes ping{75%, 100%{transform:scale(2);opacity:0}}.animate-ping{animation:ping 1s cubic-bezier(0, 0, 0.2, 1) infinite}@keyframes pulse{50%{opacity:.5}}.animate-pulse{animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite}.cursor-pointer{cursor:pointer}.appearance-none{-webkit-appearance:none;appearance:none}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-10{gap:2.5rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.gap-7{gap:1.75rem}.gap-8{gap:2rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-\[40px\]{border-radius:40px}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-4{border-width:4px}.border-8{border-width:8px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-blue-100{--tw-border-opacity:1;border-color:rgb(219 234 254 / var(--tw-border-opacity, 1))}.border-blue-100\/50{border-color:rgb(219 234 254 / 0.5)}.border-blue-600{--tw-border-opacity:1;border-color:rgb(37 99 235 / var(--tw-border-opacity, 1))}.border-cyan-100{--tw-border-opacity:1;border-color:rgb(207 250 254 / var(--tw-border-opacity, 1))}.border-emerald-100{--tw-border-opacity:1;border-color:rgb(209 250 229 / var(--tw-border-opacity, 1))}.border-indigo-100{--tw-border-opacity:1;border-color:rgb(224 231 255 / var(--tw-border-opacity, 1))}.border-sky-100{--tw-border-opacity:1;border-color:rgb(224 242 254 / var(--tw-border-opacity, 1))}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.border-slate-900{--tw-border-opacity:1;border-color:rgb(15 23 42 / var(--tw-border-opacity, 1))}.border-white{--tw-border-opacity:1;border-color:rgb(255 255 255 / var(--tw-border-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-black\/60{background-color:rgb(0 0 0 / 0.6)}.bg-blue-100{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.bg-blue-200{--tw-bg-opacity:1;background-color:rgb(191 219 254 / var(--tw-bg-opacity, 1))}.bg-blue-300{--tw-bg-opacity:1;background-color:rgb(147 197 253 / var(--tw-bg-opacity, 1))}.bg-blue-50{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.bg-blue-50\/50{background-color:rgb(239 246 255 / 0.5)}.bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.bg-cyan-200{--tw-bg-opacity:1;background-color:rgb(165 243 252 / var(--tw-bg-opacity, 1))}.bg-cyan-300{--tw-bg-opacity:1;background-color:rgb(103 232 249 / var(--tw-bg-opacity, 1))}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-red-500{--tw-bg-opacity:1;background-color:rgb(239 68 68 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/20{background-color:rgb(255 255 255 / 0.2)}.bg-white\/85{background-color:rgb(255 255 255 / 0.85)}.bg-white\/90{background-color:rgb(255 255 255 / 0.9)}.bg-\[radial-gradient\(circle_at_top_right\2c _\#60a5fa\2c _transparent_40\%\)\]{background-image:radial-gradient(circle at top right, #60a5fa, transparent 40%)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-blue-500{--tw-gradient-from:#3b82f6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(59 130 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-blue-600{--tw-gradient-from:#2563eb var(--tw-gradient-from-position);--tw-gradient-to:rgb(37 99 235 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-500{--tw-gradient-from:#06b6d4 var(--tw-gradient-from-position);--tw-gradient-to:rgb(6 182 212 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-indigo-500{--tw-gradient-from:#6366f1 var(--tw-gradient-from-position);--tw-gradient-to:rgb(99 102 241 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-sky-500{--tw-gradient-from:#0ea5e9 var(--tw-gradient-from-position);--tw-gradient-to:rgb(14 165 233 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-slate-50{--tw-gradient-from:#f8fafc var(--tw-gradient-from-position);--tw-gradient-to:rgb(248 250 252 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-blue-50{--tw-gradient-to:rgb(239 246 255 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #eff6ff var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-blue-600{--tw-gradient-to:rgb(37 99 235 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #2563eb var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-blue-500{--tw-gradient-to:#3b82f6 var(--tw-gradient-to-position)}.to-blue-700{--tw-gradient-to:#1d4ed8 var(--tw-gradient-to-position)}.to-cyan-50{--tw-gradient-to:#ecfeff var(--tw-gradient-to-position)}
+    .to-cyan-500{--tw-gradient-to:#06b6d4 var(--tw-gradient-to-position)}.to-indigo-700{--tw-gradient-to:#4338ca var(--tw-gradient-to-position)}.object-contain{object-fit:contain}.p-1\.5{padding:0.375rem}.p-10{padding:2.5rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-12{padding-left:3rem;padding-right:3rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.px-8{padding-left:2rem;padding-right:2rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-12{padding-top:3rem;padding-bottom:3rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-20{padding-top:5rem;padding-bottom:5rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-5{padding-top:1.25rem;padding-bottom:1.25rem}.py-8{padding-top:2rem;padding-bottom:2rem}.pt-4{padding-top:1rem}.pt-6{padding-top:1.5rem}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-\[10px\]{font-size:10px}.text-\[8px\]{font-size:8px}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.tracking-\[0\.2em\]{letter-spacing:0.2em}.tracking-\[2px\]{letter-spacing:2px}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-blue-400{--tw-text-opacity:1;color:rgb(96 165 250 / var(--tw-text-opacity, 1))}.text-blue-500{--tw-text-opacity:1;color:rgb(59 130 246 / var(--tw-text-opacity, 1))}.text-blue-600{--tw-text-opacity:1;color:rgb(37 99 235 / var(--tw-text-opacity, 1))}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-emerald-500{--tw-text-opacity:1;color:rgb(16 185 129 / var(--tw-text-opacity, 1))}.text-emerald-600{--tw-text-opacity:1;color:rgb(5 150 105 / var(--tw-text-opacity, 1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(242 242 242 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-white\/70{color:rgb(255 255 255 / 0.7)}.accent-blue-600{accent-color:#2563eb}.opacity-10{opacity:0.1}.opacity-20{opacity:0.2}.opacity-75{opacity:0.75}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-blue-100{--tw-shadow-color:#dbeafe;--tw-shadow:var(--tw-shadow-colored)}.shadow-blue-200{--tw-shadow-color:#bfdbfe;--tw-shadow:var(--tw-shadow-colored)}.shadow-slate-200{--tw-shadow-color:#e2e8f0;--tw-shadow:var(--tw-shadow-colored)}.shadow-slate-200\/50{--tw-shadow-color:rgb(226 232 240 / 0.5);--tw-shadow:var(--tw-shadow-colored)}.blur-3xl{--tw-blur:blur(64px);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-xl{--tw-backdrop-blur:blur(24px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.duration-500{transition-duration:500ms}.after\:absolute::after{content:var(--tw-content);position:absolute}.after\:left-\[2px\]::after{content:var(--tw-content);left:2px}.after\:top-\[2px\]::after{content:var(--tw-content);top:2px}.after\:h-4::after{content:var(--tw-content);height:1rem}.after\:w-4::after{content:var(--tw-content);width:1rem}.after\:rounded-full::after{content:var(--tw-content);border-radius:9999px}.after\:border::after{content:var(--tw-content);border-width:1px}.after\:border-gray-300::after{content:var(--tw-content);--tw-border-opacity:1;border-color:rgb(209 213 219 / var(--tw-border-opacity, 1))}.after\:bg-white::after{content:var(--tw-content);--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.after\:transition-all::after{content:var(--tw-content);transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.after\:content-\[\'\'\]::after{--tw-content:'';content:var(--tw-content)}.hover\:-translate-y-1:hover{--tw-translate-y:-0.25rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate))
+     skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:-translate-y-2:hover{--tw-translate-y:-0.5rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:scale-105:hover{--tw-scale-x:1.05;--tw-scale-y:1.05;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:border-blue-300:hover{--tw-border-opacity:1;border-color:rgb(147 197 253 / var(--tw-border-opacity, 1))}.hover\:border-blue-500:hover{--tw-border-opacity:1;border-color:rgb(59 130 246 / var(--tw-border-opacity, 1))}.hover\:bg-black:hover{--tw-bg-opacity:1;background-color:rgb(0 0 0 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-100:hover{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-50:hover{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-700:hover{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.hover\:bg-red-600:hover{--tw-bg-opacity:1;background-color:rgb(220 38 38 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-50:hover{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.hover\:bg-white:hover{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.hover\:text-blue-600:hover{--tw-text-opacity:1;color:rgb(37 99 235 / var(--tw-text-opacity, 1))}.hover\:underline:hover{-webkit-text-decoration-line:underline;text-decoration-line:underline}.hover\:shadow-xl:hover{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.hover\:shadow-blue-300:hover{--tw-shadow-color:#93c5fd;--tw-shadow:var(--tw-shadow-colored)}.active\:translate-y-0:active{--tw-translate-y:0px;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.disabled\:from-slate-300:disabled{--tw-gradient-from:#cbd5e1 var(--tw-gradient-from-position);--tw-gradient-to:rgb(203 213 225 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.disabled\:to-slate-400:disabled{--tw-gradient-to:#94a3b8 var(--tw-gradient-to-position)}.disabled\:shadow-none:disabled{--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.group:hover .group-hover\:bg-blue-100{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.group:hover .group-hover\:text-blue-500{--tw-text-opacity:1;color:rgb(59 130 246 / var(--tw-text-opacity, 1))}.peer:checked ~ .peer-checked\:bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.peer:checked ~ .peer-checked\:bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.peer:checked ~ .peer-checked\:after\:translate-x-full::after{content:var(--tw-content);--tw-translate-x:100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.peer:checked ~ .peer-checked\:after\:border-white::after{content:var(--tw-content);--tw-border-opacity:1;border-color:rgb(255 255 255 / var(--tw-border-opacity, 1))}.peer:focus ~ .peer-focus\:outline-none{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:flex{display:flex}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}}@media (min-width: 768px){.md\:block{display:block}.md\:flex{display:flex}.md\:hidden{display:none}.md\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:w-80{width:20rem}.lg\:flex-row{flex-direction:row}.lg\:px-10{padding-left:2.5rem;padding-right:2.5rem}}</style><style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.container{width:100%}@media (min-width: 640px){.container{max-width:640px}}@media (min-width: 768px){.container{max-width:768px}}@media (min-width: 1024px){.container{max-width:1024px}}@media (min-width: 1280px){.container{max-width:1280px}}@media (min-width: 1536px){.container{max-width:1536px}}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border-width:0}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-0{bottom:0px}.bottom-10{bottom:2.5rem}.bottom-6{bottom:1.5rem}.left-0{left:0px}.left-1\/2{left:50%}.left-10{left:2.5rem}.right-0{right:0px}.right-10{right:2.5rem}.right-2{right:0.5rem}.right-6{right:1.5rem}.top-0{top:0px}.top-1\/2{top:50%}.top-10{top:2.5rem}.top-2{top:0.5rem}.top-6{top:1.5rem}.z-0{z-index:0}.z-10{z-index:10}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.mb-10{margin-bottom:2.5rem}.mb-12{margin-bottom:3rem}.mb-16{margin-bottom:4rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mb-6{margin-bottom:1.5rem}.mt-1{margin-top:0.25rem}.mt-10{margin-top:2.5rem}.mt-16{margin-top:4rem}.mt-2{margin-top:0.5rem}.mt-6{margin-top:1.5rem}.block{display:block}.inline-block{display:inline-block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.aspect-\[1\.58\/1\]{aspect-ratio:1.58/1}.h-0\.5{height:0.125rem}.h-1\.5{height:0.375rem}.h-14{height:3.5rem}.h-16{height:4rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-72{height:18rem}.h-8{height:2rem}.h-80{height:20rem}.h-full{height:100%}.max-h-\[700px\]{max-height:700px}.min-h-screen{min-height:100vh}.min-h-\[500px\]{min-height:500px}.min-h-\[600px\]{min-height:600px}.w-0{width:0px}.w-14{width:3.5rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-72{width:18rem}.w-8{width:2rem}.w-80{width:20rem}.w-9{width:2.25rem}.w-full{width:100%}.w-px{width:1px}.max-w-2xl{max-width:42rem}.max-w-4xl{max-width:56rem}.max-w-5xl{max-width:64rem}.max-w-7xl{max-width:80rem}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.flex-\[2\]{flex:2}.origin-top{transform-origin:top}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@keyframes pulse{50%{opacity:.5}}.animate-pulse{animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite}.cursor-pointer{cursor:pointer}.appearance-none{-webkit-appearance:none;appearance:none}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-10{gap:2.5rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.gap-7{gap:1.75rem}.gap-8{gap:2rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-\[40px\]{border-radius:40px}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-4{border-width:4px}.border-8{border-width:8px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-blue-100{--tw-border-opacity:1;border-color:rgb(219 234 254 / var(--tw-border-opacity, 1))}.border-blue-100\/50{border-color:rgb(219 234 254 / 0.5)}.border-blue-600{--tw-border-opacity:1;border-color:rgb(37 99 235 / var(--tw-border-opacity, 1))}.border-cyan-100{--tw-border-opacity:1;border-color:rgb(207 250 254 / var(--tw-border-opacity, 1))}.border-emerald-100{--tw-border-opacity:1;border-color:rgb(209 250 229 / var(--tw-border-opacity, 1))}.border-indigo-100{--tw-border-opacity:1;border-color:rgb(224 231 255 / var(--tw-border-opacity, 1))}.border-sky-100{--tw-border-opacity:1;border-color:rgb(224 242 254 / var(--tw-border-opacity, 1))}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.border-slate-900{--tw-border-opacity:1;border-color:rgb(15 23 42 / var(--tw-border-opacity, 1))}.border-white{--tw-border-opacity:1;border-color:rgb(255 255 255 / var(--tw-border-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(0, 0, 0)}.bg-black\/60{background-color:rgb(0 0 0 / 0.6)}.bg-blue-100{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.bg-blue-200{--tw-bg-opacity:1;background-color:rgb(191 219 254 / var(--tw-bg-opacity, 1))}.bg-blue-300{--tw-bg-opacity:1;background-color:rgb(147 197 253 / var(--tw-bg-opacity, 1))}.bg-blue-50{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.bg-blue-50\/50{background-color:rgb(239 246 255 / 0.5)}.bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.bg-cyan-200{--tw-bg-opacity:1;background-color:rgb(165 243 252 / var(--tw-bg-opacity, 1))}.bg-cyan-300{--tw-bg-opacity:1;background-color:rgb(103 232 249 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-red-500{--tw-bg-opacity:1;background-color:rgb(239 68 68 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/20{background-color:rgb(255 255 255 / 0.2)}.bg-white\/85{background-color:rgb(255 255 255 / 0.85)}.bg-white\/90{background-color:rgb(255 255 255 / 0.9)}.bg-\[radial-gradient\(circle_at_top_right\2c _\#60a5fa\2c _transparent_40\%\)\]{background-image:radial-gradient(circle at top right, #60a5fa, transparent 40%)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-blue-500{--tw-gradient-from:#3b82f6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(59 130 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-blue-600{--tw-gradient-from:#2563eb var(--tw-gradient-from-position);--tw-gradient-to:rgb(37 99 235 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-500{--tw-gradient-from:#06b6d4 var(--tw-gradient-from-position);--tw-gradient-to:rgb(6 182 212 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-indigo-500{--tw-gradient-from:#6366f1 var(--tw-gradient-from-position);--tw-gradient-to:rgb(99 102 241 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-sky-500{--tw-gradient-from:#0ea5e9 var(--tw-gradient-from-position);--tw-gradient-to:rgb(14 165 233 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-slate-50{--tw-gradient-from:#f8fafc var(--tw-gradient-from-position);--tw-gradient-to:rgb(248 250 252 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-blue-50{--tw-gradient-to:rgb(239 246 255 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #eff6ff var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-blue-600{--tw-gradient-to:rgb(37 99 235 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #2563eb var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-blue-500{--tw-gradient-to:#3b82f6 var(--tw-gradient-to-position)}.to-blue-700{--tw-gradient-to:#1d4ed8 var(--tw-gradient-to-position)}.to-cyan-50{--tw-gradient-to:#ecfeff var(--tw-gradient-to-position)}.to-cyan-500{--tw-gradient-to:#06b6d4 var(--tw-gradient-to-position)}.to-indigo-700{--tw-gradient-to:#4338ca var(--tw-gradient-to-position)}.object-contain{object-fit:contain}.p-1\.5{padding:0.375rem}.p-10{padding:2.5rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-12{padding-left:3rem;padding-right:3rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-3{padding-left:0.75rem;
+    padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.px-8{padding-left:2rem;padding-right:2rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-12{padding-top:3rem;padding-bottom:3rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-20{padding-top:5rem;padding-bottom:5rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-5{padding-top:1.25rem;padding-bottom:1.25rem}.py-8{padding-top:2rem;padding-bottom:2rem}.pt-4{padding-top:1rem}.pt-6{padding-top:1.5rem}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-\[10px\]{font-size:10px}.text-\[8px\]{font-size:8px}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.tracking-\[0\.2em\]{letter-spacing:0.2em}.tracking-\[2px\]{letter-spacing:2px}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-blue-400{--tw-text-opacity:1;color:rgb(96 165 250 / var(--tw-text-opacity, 1))}.text-blue-500{--tw-text-opacity:1;color:rgb(59 130 246 / var(--tw-text-opacity, 1))}.text-blue-600{--tw-text-opacity:1;color:rgb(37 99 235 / var(--tw-text-opacity, 1))}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-emerald-500{--tw-text-opacity:1;color:rgb(16 185 129 / var(--tw-text-opacity, 1))}.text-emerald-600{--tw-text-opacity:1;color:rgb(5 150 105 / var(--tw-text-opacity, 1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-white\/70{color:rgb(255 255 255 / 0.7)}.accent-blue-600{accent-color:#2563eb}.opacity-10{opacity:0.1}.opacity-20{opacity:0.2}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-blue-100{--tw-shadow-color:#dbeafe;--tw-shadow:var(--tw-shadow-colored)}.shadow-blue-200{--tw-shadow-color:#bfdbfe;--tw-shadow:var(--tw-shadow-colored)}.shadow-slate-200{--tw-shadow-color:#e2e8f0;--tw-shadow:var(--tw-shadow-colored)}.shadow-slate-200\/50{--tw-shadow-color:rgb(226 232 240 / 0.5);--tw-shadow:var(--tw-shadow-colored)}.blur-3xl{--tw-blur:blur(64px);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-xl{--tw-backdrop-blur:blur(24px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.duration-500{transition-duration:500ms}.after\:absolute::after{content:var(--tw-content);position:absolute}.after\:left-\[2px\]::after{content:var(--tw-content);left:2px}.after\:top-\[2px\]::after{content:var(--tw-content);top:2px}.after\:h-4::after{content:var(--tw-content);height:1rem}.after\:w-4::after{content:var(--tw-content);width:1rem}.after\:rounded-full::after{content:var(--tw-content);border-radius:9999px}.after\:border::after{content:var(--tw-content);border-width:1px}.after\:border-gray-300::after{content:var(--tw-content);--tw-border-opacity:1;border-color:rgb(209 213 219 / var(--tw-border-opacity, 1))}.after\:bg-white::after{content:var(--tw-content);--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.after\:transition-all::after{content:var(--tw-content);transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.after\:content-\[\'\'\]::after{--tw-content:'';content:var(--tw-content)}.hover\:-translate-y-1:hover{--tw-translate-y:-0.25rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:-translate-y-2:hover{--tw-translate-y:-0.5rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:scale-105:hover{--tw-scale-x:1.05;--tw-scale-y:1.05;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) 
+    rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:border-blue-300:hover{--tw-border-opacity:1;border-color:rgb(147 197 253 / var(--tw-border-opacity, 1))}.hover\:border-blue-500:hover{--tw-border-opacity:1;border-color:rgb(59 130 246 / var(--tw-border-opacity, 1))}.hover\:bg-black:hover{--tw-bg-opacity:1;background-color:rgb(0 0 0 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-100:hover{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-50:hover{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-700:hover{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.hover\:bg-red-600:hover{--tw-bg-opacity:1;background-color:rgb(220 38 38 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-50:hover{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.hover\:bg-white:hover{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.hover\:text-blue-600:hover{--tw-text-opacity:1;color:rgb(37 99 235 / var(--tw-text-opacity, 1))}.hover\:underline:hover{-webkit-text-decoration-line:underline;text-decoration-line:underline}.hover\:shadow-xl:hover{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.hover\:shadow-blue-300:hover{--tw-shadow-color:#93c5fd;--tw-shadow:var(--tw-shadow-colored)}.active\:translate-y-0:active{--tw-translate-y:0px;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.disabled\:from-slate-300:disabled{--tw-gradient-from:#cbd5e1 var(--tw-gradient-from-position);--tw-gradient-to:rgb(203 213 225 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.disabled\:to-slate-400:disabled{--tw-gradient-to:#94a3b8 var(--tw-gradient-to-position)}.disabled\:shadow-none:disabled{--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.group:hover .group-hover\:bg-blue-100{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.group:hover .group-hover\:text-blue-500{--tw-text-opacity:1;color:rgb(59 130 246 / var(--tw-text-opacity, 1))}.peer:checked ~ .peer-checked\:bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.peer:checked ~ .peer-checked\:bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.peer:checked ~ .peer-checked\:after\:translate-x-full::after{content:var(--tw-content);--tw-translate-x:100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.peer:checked ~ .peer-checked\:after\:border-white::after{content:var(--tw-content);--tw-border-opacity:1;border-color:rgb(255 255 255 / var(--tw-border-opacity, 1))}.peer:focus ~ .peer-focus\:outline-none{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:flex{display:flex}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}}@media (min-width: 768px){.md\:block{display:block}.md\:flex{display:flex}.md\:hidden{display:none}.md\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:w-80{width:20rem}.lg\:flex-row{flex-direction:row}.lg\:px-10{padding-left:2.5rem;padding-right:2.5rem}}</style></head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    
+    <!-- Eye Catchy Header -->
+<header class="no-print sticky top-0 z-50 backdrop-blur-xl bg-white/85 border-b border-slate-200 shadow-md">
+
+    <!-- Top Navbar -->
+    
+</header>
+
+    <main class="max-w-7xl mx-auto p-6">
+        
+        <!-- Progress Bar -->
+        <div class="no-print max-w-2xl mx-auto mb-12">
+            <div class="flex items-center justify-between relative">
+                <div class="absolute top-1/2 left-0 w-full h-0.5 bg-slate-200 -translate-y-1/2 z-0"></div>
+                <div id="progress-line" class="absolute top-1/2 left-0 w-0 h-0.5 bg-blue-600 -translate-y-1/2 z-0 transition-all duration-500"></div>
+                
+                <div class="relative z-10 flex flex-col items-center gap-2">
+                    <div id="step-dot-1" class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-lg shadow-blue-200 transition-all">1</div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-blue-600">Upload</span>
+                </div>
+                <div class="relative z-10 flex flex-col items-center gap-2">
+                    <div id="step-dot-2" class="w-8 h-8 rounded-full bg-white border-2 border-slate-200 text-slate-400 flex items-center justify-center font-bold text-xs transition-all">2</div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Scan</span>
+                </div>
+                <div class="relative z-10 flex flex-col items-center gap-2">
+                    <div id="step-dot-3" class="w-8 h-8 rounded-full bg-white border-2 border-slate-200 text-slate-400 flex items-center justify-center font-bold text-xs transition-all">3</div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Finish</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- STEP 1: UPLOAD -->
+        <section id="step-1" class="active-step step-transition">
+            <div class="text-center mb-12">
+                <div class="inline-block bg-blue-50 text-blue-600 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] mb-4 border border-blue-100">
+                    NITIN sTUDIO
+                </div>
+                <h2 id="step1-title" class="text-4xl font-black text-slate-900 mb-4 tracking-tight">Upload Both SideID Card</h2>
+                
+                
+                <!-- Mode Selector -->
+                <div class="flex items-center justify-center gap-3 mt-10">
+                    <button onclick="setMode('idcard')" id="mode-idcard" class="mode-btn px-8 py-3 rounded-2xl text-sm font-black transition-all border-2 shadow-xl flex items-center gap-2 border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="credit-card" aria-hidden="true" class="lucide lucide-credit-card w-5 h-5"><rect width="20" height="14" x="2" y="5" rx="2"></rect><line x1="2" x2="22" y1="10" y2="10"></line></svg> ID Card
+                    </button>
+                    <button onclick="setMode('document')" id="mode-document" class="mode-btn px-8 py-3 rounded-2xl text-sm font-black transition-all border-2 hover:border-blue-300 flex items-center gap-2 border-slate-200 bg-white text-slate-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="file-text" aria-hidden="true" class="lucide lucide-file-text w-5 h-5"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg> Document
+                    </button>
+                </div>
+            </div>
+
+            <div id="upload-grid" class="grid gap-8 max-w-4xl mx-auto md:grid-cols-2">
+                <!-- Front Side / Single Document -->
+                <div class="space-y-4">
+                    <h3 id="label-front" class="font-semibold text-slate-700 flex items-center gap-2"><i data-lucide="image" class="w-5 h-5"></i> Front Side</h3>
+                    <div id="drop-front" class="border-2 border-dashed border-slate-300 rounded-2xl p-8 bg-white hover:border-blue-500 hover:bg-blue-50 transition-all cursor-pointer group relative overflow-hidden aspect-[1.58/1] flex flex-col items-center justify-center text-center">
+                        <input type="file" id="input-front" class="hidden" accept="image/*">
+                        <div id="preview-front-container" class="absolute inset-0 hidden">
+                            <img id="preview-front" class="w-full h-full object-contain">
+                            <button onclick="removeImage('front')" class="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full hover:bg-red-600 shadow-lg">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" aria-hidden="true" class="lucide lucide-x w-4 h-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                            </button>
+                        </div>
+                        <div id="upload-prompt-front" class="space-y-2">
+                            <div class="bg-slate-100 p-4 rounded-full inline-block group-hover:bg-blue-100 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="upload-cloud" aria-hidden="true" class="lucide lucide-upload-cloud w-8 h-8 text-slate-400 group-hover:text-blue-500"><path d="M12 13v8"></path><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path><path d="m8 17 4-4 4 4"></path></svg>
+                            </div>
+                            <p class="text-sm font-medium text-slate-600">Click or drag front image</p>
+                            <p class="text-xs text-slate-400">JPG, PNG up to 10MB</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Back Side -->
+                <div id="container-back" class="space-y-4">
+                    <h3 class="font-semibold text-slate-700 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="image" aria-hidden="true" class="lucide lucide-image w-5 h-5"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg> Back Side
+                    </h3>
+                    <div id="drop-back" class="border-2 border-dashed border-slate-300 rounded-2xl p-8 bg-white hover:border-blue-500 hover:bg-blue-50 transition-all cursor-pointer group relative overflow-hidden aspect-[1.58/1] flex flex-col items-center justify-center text-center">
+                        <input type="file" id="input-back" class="hidden" accept="image/*">
+                        <div id="preview-back-container" class="absolute inset-0 hidden">
+                            <img id="preview-back" class="w-full h-full object-contain">
+                            <button onclick="removeImage('back')" class="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full hover:bg-red-600 shadow-lg">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" aria-hidden="true" class="lucide lucide-x w-4 h-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                            </button>
+                        </div>
+                        <div id="upload-prompt-back" class="space-y-2">
+                            <div class="bg-slate-100 p-4 rounded-full inline-block group-hover:bg-blue-100 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="upload-cloud" aria-hidden="true" class="lucide lucide-upload-cloud w-8 h-8 text-slate-400 group-hover:text-blue-500"><path d="M12 13v8"></path><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path><path d="m8 17 4-4 4 4"></path></svg>
+                            </div>
+                            <p class="text-sm font-medium text-slate-600">Click or drag back image</p>
+                            <p class="text-xs text-slate-400">JPG, PNG up to 10MB</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-16 text-center">
+                <button id="btn-proceed" disabled="" class="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-12 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-blue-200 hover:shadow-blue-300 hover:-translate-y-1 active:translate-y-0 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none transition-all flex items-center gap-3 mx-auto uppercase tracking-wider">
+                    Start Scanning <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="arrow-right" aria-hidden="true" class="lucide lucide-arrow-right w-6 h-6"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+                </button>
+                
+            </div>
+        </section>
+
+        <!-- STEP 2: SCAN & ADJUST -->
+        <section id="step-2" class="hidden-step step-transition">
+            <div class="flex flex-col lg:flex-row gap-8">
+                <!-- Sidebar Controls -->
+                <div class="lg:w-80 space-y-6">
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/50 space-y-6">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="font-black text-slate-800 text-xs uppercase tracking-widest flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="layers" aria-hidden="true" class="lucide lucide-layers w-4 h-4 text-blue-500"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg> Scan Mode
+                                </h3>
+                                <span class="bg-blue-50 text-blue-600 text-[10px] font-bold px-2 py-0.5 rounded-full border border-blue-100">AI Powered</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setEnhancement('original', this)" class="enhance-btn active bg-blue-600 text-white border border-blue-600 shadow-md px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                    Original
+                                </button>
+                                <button onclick="setEnhancement('magic', this)" class="enhance-btn bg-white text-slate-600 border border-slate-200 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-slate-50 transition-all">
+                                    Magic
+                                </button>
+                                <button onclick="setEnhancement('bw', this)" class="enhance-btn bg-white text-slate-600 border border-slate-200 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-slate-50 transition-all">
+                                    B&amp;W
+                                </button>
+                                <button onclick="setEnhancement('clear', this)" class="enhance-btn bg-white text-slate-600 border border-slate-200 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-slate-50 transition-all">
+                                    Clear Text
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 pt-6 border-t border-slate-100">
+                            <h3 class="font-black text-slate-800 text-xs uppercase tracking-widest flex items-center gap-2 mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="sliders" aria-hidden="true" class="lucide lucide-sliders w-4 h-4 text-blue-500"><path d="M10 8h4"></path><path d="M12 21v-9"></path><path d="M12 8V3"></path><path d="M17 16h4"></path><path d="M19 12V3"></path><path d="M19 21v-5"></path><path d="M3 14h4"></path><path d="M5 10V3"></path><path d="M5 21v-7"></path></svg> Adjustments
+                            </h3>
+                            <div class="space-y-5">
+                                <div>
+                                    <div class="flex justify-between text-[10px] font-black text-slate-400 mb-2 uppercase tracking-widest">
+                                        <span>Brightness</span>
+                                        <span id="val-brightness" class="text-blue-600 font-black">0</span>
+                                    </div>
+                                    <input type="range" id="slider-brightness" min="-100" max="100" value="0" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] font-black text-slate-400 mb-2 uppercase tracking-widest">
+                                        <span>Contrast</span>
+                                        <span id="val-contrast" class="text-blue-600 font-black">0</span>
+                                    </div>
+                                    <input type="range" id="slider-contrast" min="-100" max="100" value="0" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] font-black text-slate-400 mb-2 uppercase tracking-widest">
+                                        <span>Sharpness</span>
+                                        <span id="val-sharpness" class="text-blue-600 font-black">0</span>
+                                    </div>
+                                    <input type="range" id="slider-sharpness" min="0" max="100" value="0" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-slate-100 flex flex-col gap-2">
+                            <button onclick="autoDetectEdges()" class="flex items-center justify-center gap-2 bg-blue-50 text-blue-700 py-3 rounded-xl hover:bg-blue-100 transition-all font-bold border border-blue-100 mb-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="scan-line" aria-hidden="true" class="lucide lucide-scan-line w-5 h-5"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M7 12h10"></path></svg> Auto Detect Edges
+                            </button>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="rotateImage(-90)" class="flex items-center justify-center gap-2 bg-slate-100 text-slate-700 py-2 rounded-lg hover:bg-slate-200 transition-colors font-medium">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="rotate-ccw" aria-hidden="true" class="lucide lucide-rotate-ccw w-4 h-4"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Left
+                                </button>
+                                <button onclick="rotateImage(90)" class="flex items-center justify-center gap-2 bg-slate-100 text-slate-700 py-2 rounded-lg hover:bg-slate-200 transition-colors font-medium">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="rotate-cw" aria-hidden="true" class="lucide lucide-rotate-cw w-4 h-4"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg> Right
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button onclick="resetStep2()" class="flex-1 bg-white border border-slate-200 text-slate-600 py-3 rounded-xl font-bold hover:bg-slate-50 transition-colors">
+                            Reset
+                        </button>
+                        <button id="btn-confirm-scan" onclick="confirmScan()" class="flex-[2] bg-blue-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all">
+                            Confirm Scan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div class="flex-1 bg-slate-200 rounded-3xl overflow-hidden relative flex items-center justify-center min-h-[500px] border-4 border-white shadow-inner">
+                    <div id="canvas-wrapper" class="canvas-container overflow-auto max-h-[700px] w-full flex items-center justify-center p-8">
+                        <div class="relative">
+                            <canvas id="scan-canvas"></canvas>
+                            <!-- Handles will be injected here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Zoom Controls -->
+                    <div class="absolute top-6 right-6 flex flex-col gap-2">
+                        <button onclick="changeZoom(0.2)" class="bg-white/90 backdrop-blur shadow-sm border border-slate-200 p-2 rounded-xl hover:bg-white transition-all text-slate-700" title="Zoom In">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="zoom-in" aria-hidden="true" class="lucide lucide-zoom-in w-5 h-5"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="11" x2="11" y1="8" y2="14"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg>
+                        </button>
+                        <button onclick="changeZoom(-0.2)" class="bg-white/90 backdrop-blur shadow-sm border border-slate-200 p-2 rounded-xl hover:bg-white transition-all text-slate-700" title="Zoom Out">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="zoom-out" aria-hidden="true" class="lucide lucide-zoom-out w-5 h-5"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg>
+                        </button>
+                        <button onclick="resetZoom()" class="bg-white/90 backdrop-blur shadow-sm border border-slate-200 p-2 rounded-xl hover:bg-white transition-all text-slate-700" title="Reset Zoom">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="maximize" aria-hidden="true" class="lucide lucide-maximize w-5 h-5"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>
+                        </button>
+                    </div>
+
+                    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur-md text-white px-4 py-2 rounded-full text-sm font-medium flex items-center gap-3">
+                        <span id="scan-side-label">Front Side</span>
+                        <div class="w-px h-4 bg-white/20"></div>
+                        <span class="text-white/70">Drag corners to align card</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 3: PRINT LAYOUT -->
+        <section id="step-3" class="hidden-step step-transition">
+            <div class="no-print text-center mb-10">
+                <div class="inline-block bg-emerald-50 text-emerald-600 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] mb-4 border border-emerald-100">
+                    Step 3: Export Document
+                </div>
+                <h2 class="text-4xl font-black text-slate-900 mb-4 tracking-tight">Your Document is <span class="text-emerald-500">Ready!</span></h2>
+                <p class="text-slate-500 max-w-xl mx-auto text-lg leading-relaxed">Download your professionally scanned document or print it directly.</p>
+            </div>
+
+            <div class="flex flex-col lg:flex-row gap-8">
+                <!-- Sidebar Controls -->
+                <div class="no-print lg:w-80 space-y-6">
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/50 space-y-6">
+                        <div>
+                            <h3 class="font-black text-slate-800 text-xs uppercase tracking-widest flex items-center gap-2 mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="layout" aria-hidden="true" class="lucide lucide-layout w-4 h-4 text-blue-500"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg> Layout Options
+                            </h3>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setLayout('vertical')" id="layout-vertical" class="layout-btn active bg-blue-600 text-white border border-blue-600 shadow-md p-3 rounded-xl text-[10px] font-black uppercase tracking-wider flex flex-col items-center gap-2 transition-all">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="rectangle-vertical" aria-hidden="true" class="lucide lucide-rectangle-vertical w-5 h-5"><rect width="12" height="20" x="6" y="2" rx="2"></rect></svg> Vertical
+                                </button>
+                                <button onclick="setLayout('horizontal')" id="layout-horizontal" class="layout-btn bg-white text-slate-600 border border-slate-200 p-3 rounded-xl text-[10px] font-black uppercase tracking-wider flex flex-col items-center gap-2 hover:bg-slate-50 transition-all">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="rectangle-horizontal" aria-hidden="true" class="lucide lucide-rectangle-horizontal w-5 h-5"><rect width="20" height="12" x="2" y="6" rx="2"></rect></svg> Horizontal
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 pt-6 border-t border-slate-100">
+                            <h3 class="font-black text-slate-800 text-xs uppercase tracking-widest flex items-center gap-2 mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="settings" aria-hidden="true" class="lucide lucide-settings w-4 h-4 text-blue-500"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg> Settings
+                            </h3>
+                            <label class="flex items-center justify-between cursor-pointer group p-3 bg-slate-50 rounded-xl border border-slate-100">
+                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest transition-colors">Show Borders</span>
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="toggle-border" checked="" onchange="updatePrintPreview()" class="sr-only peer">
+                                    <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                                </div>
+                            </label>
+
+                            <label class="flex items-center justify-between cursor-pointer group p-3 bg-blue-50/50 rounded-xl border border-blue-100/50">
+                                <div class="flex flex-col">
+                                    <span class="text-[10px] font-black text-blue-600 uppercase tracking-widest">Quality Enhance</span>
+                                    <span class="text-[8px] text-blue-400 font-bold uppercase">AI Super Res</span>
+                                </div>
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="toggle-quality" onchange="toggleHighQuality()" class="sr-only peer">
+                                    <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <button onclick="downloadPDF()" class="w-full bg-slate-900 text-white py-4 rounded-2xl font-black text-xs flex items-center justify-center gap-3 hover:bg-black transition-all shadow-xl shadow-slate-200 uppercase tracking-widest">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="file-down" aria-hidden="true" class="lucide lucide-file-down w-5 h-5"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M12 18v-6"></path><path d="m9 15 3 3 3-3"></path></svg> Download PDF
+                        </button>
+                        <button onclick="downloadJPG()" class="w-full bg-white border-2 border-slate-900 text-slate-900 py-4 rounded-2xl font-black text-xs flex items-center justify-center gap-3 hover:bg-slate-50 transition-all uppercase tracking-widest">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="image" aria-hidden="true" class="lucide lucide-image w-5 h-5"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg> Download JPG
+                        </button>
+                        <button onclick="triggerPrint()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-black text-xs flex items-center justify-center gap-3 hover:bg-blue-700 transition-all shadow-xl shadow-blue-100 uppercase tracking-widest">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="printer" aria-hidden="true" class="lucide lucide-printer w-5 h-5"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg> Print Now
+                        </button>
+                        <button onclick="location.reload()" class="w-full bg-slate-100 text-slate-600 py-4 rounded-2xl font-black text-[10px] flex items-center justify-center gap-2 hover:bg-slate-200 transition-all uppercase tracking-widest">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="rotate-ccw" aria-hidden="true" class="lucide lucide-rotate-ccw w-4 h-4"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Scan New Document
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Print Preview Area -->
+                <div class="flex-1 bg-slate-200 p-8 rounded-[40px] overflow-auto flex justify-center min-h-[600px] border-8 border-white shadow-inner">
+                    <div id="a4-page" class="bg-white shadow-2xl origin-top transition-transform" style="width: 595px; height: 842px; min-width: 595px;">
+                        <!-- Print content will be rendered here -->
+                        <div id="print-content" class="w-full h-full p-10 flex flex-col items-center gap-10">
+                            <!-- ID Cards will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- How to Use Section -->
+
+
+<!-- FAQ Section -->
+
+
+    
+
+    <!-- Scripts -->
+    <script>
+        // Initialize Lucide Icons
+        if (window.lucide) {
+            lucide.createIcons();
+        } else {
+            console.error("Lucide library not found");
+        }
+
+        // Global State
+        const state = {
+            mode: 'idcard', // 'idcard' or 'document'
+            images: {
+                front: null,
+                back: null
+            },
+            scanned: {
+                front: null,
+                back: null
+            },
+            scanPoints: {
+                front: null,
+                back: null
+            },
+            currentStep: 1,
+            scanningSide: 'front', // 'front' or 'back'
+            points: [],
+            enhancement: 'original',
+            brightness: 0,
+            contrast: 0,
+            sharpness: 0,
+            rotation: 0,
+            layout: 'vertical',
+            zoom: 1.0,
+            highQuality: false,
+            isCvReady: false,
+            processedMat: null // Cache for the enhanced preview
+        };
+
+        // DOM Elements
+        const steps = {
+            1: document.getElementById('step-1'),
+            2: document.getElementById('step-2'),
+            3: document.getElementById('step-3')
+        };
+
+        const canvas = document.getElementById('scan-canvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        
+        // Offscreen canvas for processed preview
+        const offscreenCanvas = document.createElement('canvas');
+
+        // --- STEP 1: UPLOAD LOGIC ---
+
+        function setMode(mode) {
+            state.mode = mode;
+            
+            // Update buttons
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('border-blue-600', 'bg-blue-600', 'text-white', 'shadow-lg', 'shadow-blue-100');
+                btn.classList.add('border-slate-200', 'bg-white', 'text-slate-600');
+            });
+            const activeBtn = document.getElementById(`mode-${mode}`);
+            activeBtn.classList.remove('border-slate-200', 'bg-white', 'text-slate-600');
+            activeBtn.classList.add('border-blue-600', 'bg-blue-600', 'text-white', 'shadow-lg', 'shadow-blue-100');
+
+            // Update UI
+            const grid = document.getElementById('upload-grid');
+            const containerBack = document.getElementById('container-back');
+            const labelFront = document.getElementById('label-front');
+            const title = document.getElementById('step1-title');
+            const desc = document.getElementById('step1-desc');
+
+            if (mode === 'document') {
+                grid.classList.remove('md:grid-cols-2');
+                grid.classList.add('max-w-2xl');
+                containerBack.classList.add('hidden');
+                labelFront.innerHTML = '<i data-lucide="file-text" class="w-5 h-5"></i> Upload Document For Make A4 ';
+                title.innerText = 'Upload Document For Make A4';
+                desc.innerText = 'Please upload your single-side document to begin.';
+                state.images.back = null; // Clear back image if switching
+            } else {
+                grid.classList.add('md:grid-cols-2');
+                grid.classList.remove('max-w-2xl');
+                containerBack.classList.remove('hidden');
+                labelFront.innerHTML = '<i data-lucide="image" class="w-5 h-5"></i> Front Side';
+                title.innerText = 'Upload Both Side ID Card';
+                desc.innerText = 'Please upload the front and back images of your ID card to begin.';
+            }
+            
+            lucide.createIcons();
+            checkProceed();
+        }
+
+        function setupUpload(side) {
+            const dropZone = document.getElementById(`drop-${side}`);
+            const input = document.getElementById(`input-${side}`);
+            const preview = document.getElementById(`preview-${side}`);
+            const previewContainer = document.getElementById(`preview-${side}-container`);
+            const prompt = document.getElementById(`upload-prompt-${side}`);
+
+            dropZone.onclick = () => input.click();
+
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) handleFile(file, side);
+            };
+
+            dropZone.ondragover = (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-blue-500', 'bg-blue-50');
+            };
+
+            dropZone.ondragleave = () => {
+                dropZone.classList.remove('border-blue-500', 'bg-blue-50');
+            };
+
+            dropZone.ondrop = (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-blue-500', 'bg-blue-50');
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file, side);
+            };
+        }
+
+        function handleFile(file, side) {
+            if (!file.type.startsWith('image/')) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.images[side] = img;
+                    document.getElementById(`preview-${side}`).src = e.target.result;
+                    document.getElementById(`preview-${side}-container`).classList.remove('hidden');
+                    document.getElementById(`upload-prompt-${side}`).classList.add('hidden');
+                    checkProceed();
+                    lucide.createIcons();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeImage(side) {
+            state.images[side] = null;
+            document.getElementById(`preview-${side}-container`).classList.add('hidden');
+            document.getElementById(`upload-prompt-${side}`).classList.remove('hidden');
+            document.getElementById(`input-${side}`).value = '';
+            checkProceed();
+            event.stopPropagation();
+        }
+
+        function checkProceed() {
+            const btn = document.getElementById('btn-proceed');
+            if (state.mode === 'document') {
+                btn.disabled = !state.images.front;
+            } else {
+                btn.disabled = !(state.images.front && state.images.back);
+            }
+        }
+
+        setupUpload('front');
+        setupUpload('back');
+
+        document.getElementById('btn-proceed').onclick = () => {
+            if (!state.isCvReady) {
+                alert("OpenCV engine is still loading. Please wait a moment.");
+                return;
+            }
+            goToStep(2);
+            startScanning('front');
+        };
+
+        // --- STEP 2: SCAN & ADJUST LOGIC ---
+
+        function startScanning(side) {
+            state.scanningSide = side;
+            state.rotation = 0;
+            state.enhancement = 'original';
+            state.brightness = 0;
+            state.contrast = 0;
+            state.zoom = 1.0;
+            
+            const sideLabel = document.getElementById('scan-side-label');
+            const confirmBtn = document.getElementById('btn-confirm-scan');
+
+            if (state.mode === 'document') {
+                sideLabel.innerText = 'Document';
+                confirmBtn.innerText = 'Confirm & Finish';
+            } else {
+                sideLabel.innerText = side === 'front' ? 'Front Side' : 'Back Side';
+                confirmBtn.innerText = side === 'front' ? 'Confirm & Scan Back' : 'Confirm & Finish';
+            }
+            
+            resetSliders();
+            initCanvas();
+            
+            // Auto-detect edges after a short delay to ensure canvas is ready
+            setTimeout(() => {
+                autoDetectEdges();
+            }, 300);
+        }
+
+        function initCanvas(keepPoints = false) {
+            const img = state.images[state.scanningSide];
+            
+            // Calculate scale to fit in view
+            const maxWidth = window.innerWidth * 0.6;
+            const maxHeight = 600;
+            
+            // Handle rotation in scale calculation
+            const isRotated = state.rotation % 180 !== 0;
+            const imgW = isRotated ? img.height : img.width;
+            const imgH = isRotated ? img.width : img.height;
+            
+            let baseScale = Math.min(maxWidth / imgW, maxHeight / imgH);
+            let scale = baseScale * state.zoom;
+            
+            canvas.width = imgW * scale;
+            canvas.height = imgH * scale;
+            
+            if (!keepPoints) {
+                // Initial points (rectangle in center)
+                const w = canvas.width;
+                const h = canvas.height;
+                const padding = 50;
+                state.points = [
+                    { x: padding, y: padding }, // TL
+                    { x: w - padding, y: padding }, // TR
+                    { x: w - padding, y: h - padding }, // BR
+                    { x: padding, y: h - padding } // BL
+                ];
+            }
+
+            updateProcessedPreview();
+            createHandles();
+        }
+
+        function changeZoom(delta) {
+            const oldZoom = state.zoom;
+            state.zoom = Math.max(0.5, Math.min(3.0, state.zoom + delta));
+            const factor = state.zoom / oldZoom;
+            
+            // Scale points relative to zoom
+            state.points.forEach(p => {
+                p.x *= factor;
+                p.y *= factor;
+            });
+            
+            initCanvas(true);
+        }
+
+        function resetZoom() {
+            const oldZoom = state.zoom;
+            state.zoom = 1.0;
+            const factor = state.zoom / oldZoom;
+            
+            state.points.forEach(p => {
+                p.x *= factor;
+                p.y *= factor;
+            });
+            
+            initCanvas(true);
+        }
+
+        function updateProcessedPreview() {
+            if (!state.isCvReady) return;
+            
+            const img = state.images[state.scanningSide];
+            offscreenCanvas.width = canvas.width;
+            offscreenCanvas.height = canvas.height;
+            
+            // Use processImage logic but for preview size
+            const previewPoints = [
+                {x: 0, y: 0}, 
+                {x: canvas.width, y: 0}, 
+                {x: canvas.width, y: canvas.height}, 
+                {x: 0, y: canvas.height}
+            ];
+            
+            // We don't want to crop for the preview, just apply rotation and filters
+            // So we pass the full canvas as destination
+            processImage(img, null, offscreenCanvas, true);
+            renderCanvas();
+        }
+
+        function renderCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw the processed preview from offscreen canvas
+            ctx.drawImage(offscreenCanvas, 0, 0);
+
+            // Draw overlay polygon
+            ctx.beginPath();
+            ctx.moveTo(state.points[0].x, state.points[0].y);
+            state.points.forEach(p => ctx.lineTo(p.x, p.y));
+            ctx.closePath();
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Draw semi-transparent outer area (dimmed)
+            // This creates a "crop" effect
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.beginPath();
+            ctx.rect(0, 0, canvas.width, canvas.height);
+            ctx.moveTo(state.points[0].x, state.points[0].y);
+            state.points.forEach(p => ctx.lineTo(p.x, p.y));
+            ctx.closePath();
+            ctx.fill('evenodd');
+            
+            // Draw inner highlight
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.05)';
+            ctx.beginPath();
+            ctx.moveTo(state.points[0].x, state.points[0].y);
+            state.points.forEach(p => ctx.lineTo(p.x, p.y));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function createHandles() {
+            // Remove existing handles
+            const existing = document.querySelectorAll('.corner-handle');
+            existing.forEach(h => h.remove());
+
+            const handleContainer = canvas.parentElement;
+
+            state.points.forEach((p, i) => {
+                const handle = document.createElement('div');
+                handle.className = 'corner-handle';
+                handle.style.left = `${p.x}px`;
+                handle.style.top = `${p.y}px`;
+                handle.dataset.index = i;
+                
+                let isDragging = false;
+
+                handle.onmousedown = (e) => {
+                    e.preventDefault();
+                    isDragging = true;
+                    document.onmousemove = (me) => {
+                        if (!isDragging) return;
+                        const rect = canvas.getBoundingClientRect();
+                        let x = me.clientX - rect.left;
+                        let y = me.clientY - rect.top;
+                        
+                        x = Math.max(0, Math.min(x, canvas.width));
+                        y = Math.max(0, Math.min(y, canvas.height));
+                        
+                        state.points[i] = { x, y };
+                        handle.style.left = `${x}px`;
+                        handle.style.top = `${y}px`;
+                        renderCanvas();
+                    };
+                    document.onmouseup = () => {
+                        isDragging = false;
+                        document.onmousemove = null;
+                        document.onmouseup = null;
+                    };
+                };
+
+                // Touch support
+                handle.ontouchstart = (e) => {
+                    isDragging = true;
+                    e.preventDefault();
+                };
+                handle.ontouchmove = (e) => {
+                    if (!isDragging) return;
+                    const touch = e.touches[0];
+                    const rect = canvas.getBoundingClientRect();
+                    let x = touch.clientX - rect.left;
+                    let y = touch.clientY - rect.top;
+                    x = Math.max(0, Math.min(x, canvas.width));
+                    y = Math.max(0, Math.min(y, canvas.height));
+                    state.points[i] = { x, y };
+                    handle.style.left = `${x}px`;
+                    handle.style.top = `${y}px`;
+                    renderCanvas();
+                };
+                handle.ontouchend = () => {
+                    isDragging = false;
+                };
+
+                handleContainer.appendChild(handle);
+            });
+        }
+
+        function rotateImage(deg) {
+            state.rotation = (state.rotation + deg) % 360;
+            if (state.rotation < 0) state.rotation += 360;
+            
+            // Re-initialize canvas to handle new aspect ratio
+            // We reset points because rotating existing points correctly is complex
+            initCanvas(false);
+        }
+
+        function setEnhancement(mode, btn) {
+            state.enhancement = mode;
+            document.querySelectorAll('.enhance-btn').forEach(b => {
+                b.classList.remove('active', 'bg-blue-600', 'text-white', 'border-blue-600', 'shadow-md');
+                b.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+            });
+
+            const activeBtn = btn || event.currentTarget;
+            activeBtn.classList.add('active', 'bg-blue-600', 'text-white', 'border-blue-600', 'shadow-md');
+            activeBtn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+            
+            updateProcessedPreview();
+        }
+
+        // Sliders
+        document.getElementById('slider-brightness').oninput = (e) => {
+            state.brightness = parseInt(e.target.value);
+            document.getElementById('val-brightness').innerText = state.brightness;
+            updateProcessedPreview();
+        };
+        document.getElementById('slider-contrast').oninput = (e) => {
+            state.contrast = parseInt(e.target.value);
+            document.getElementById('val-contrast').innerText = state.contrast;
+            updateProcessedPreview();
+        };
+        document.getElementById('slider-sharpness').oninput = (e) => {
+            state.sharpness = parseInt(e.target.value);
+            document.getElementById('val-sharpness').innerText = state.sharpness;
+            updateProcessedPreview();
+        };
+
+        function resetSliders() {
+            state.brightness = 0;
+            state.contrast = 0;
+            state.sharpness = 0;
+            document.getElementById('slider-brightness').value = 0;
+            document.getElementById('slider-contrast').value = 0;
+            document.getElementById('slider-sharpness').value = 0;
+            document.getElementById('val-brightness').innerText = 0;
+            document.getElementById('val-contrast').innerText = 0;
+            document.getElementById('val-sharpness').innerText = 0;
+        }
+
+        function resetStep2() {
+            initCanvas();
+            resetSliders();
+            setEnhancement('original');
+        }
+
+        function autoDetectEdges() {
+            if (!state.isCvReady) return;
+            const img = state.images[state.scanningSide];
+            let src = cv.imread(img);
+            
+            // 1. Resize for faster and more consistent processing
+            let maxDim = 500;
+            let scale = maxDim / Math.max(src.cols, src.rows);
+            let dsize = new cv.Size(src.cols * scale, src.rows * scale);
+            let small = new cv.Mat();
+            cv.resize(src, small, dsize, 0, 0, cv.INTER_AREA);
+            
+            // 2. Pre-process
+            let gray = new cv.Mat();
+            cv.cvtColor(small, gray, cv.COLOR_RGBA2GRAY);
+            
+            // Local Contrast Enhancement (CLAHE) - better for varying lighting
+            let clahe = new cv.CLAHE(2.0, new cv.Size(8, 8));
+            let enhanced = new cv.Mat();
+            clahe.apply(gray, enhanced);
+            
+            let blurred = new cv.Mat();
+            cv.GaussianBlur(enhanced, blurred, new cv.Size(5, 5), 0);
+            
+            // 3. Edge Detection (Combined Canny and Thresholding)
+            let edged = new cv.Mat();
+            cv.Canny(blurred, edged, 30, 150);
+            
+            let thresh = new cv.Mat();
+            cv.threshold(blurred, thresh, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+            
+            // Combine them
+            cv.bitwise_or(edged, thresh, edged);
+            
+            // 4. Morphological operations to close gaps
+            let kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7, 7));
+            cv.dilate(edged, edged, kernel);
+            cv.erode(edged, edged, kernel);
+            
+            // 5. Find Contours
+            let contours = new cv.MatVector();
+            let hierarchy = new cv.Mat();
+            cv.findContours(edged, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+            
+            let maxArea = 0;
+            let bestPoints = null;
+            
+            for (let i = 0; i < contours.size(); ++i) {
+                let cnt = contours.get(i);
+                let area = cv.contourArea(cnt);
+                
+                // Only consider large enough contours (at least 5% of image)
+                if (area > (small.cols * small.rows * 0.05)) { 
+                    // Simplify contour using convex hull
+                    let hull = new cv.Mat();
+                    cv.convexHull(cnt, hull);
+                    
+                    let peri = cv.arcLength(hull, true);
+                    let approx = new cv.Mat();
+                    cv.approxPolyDP(hull, approx, 0.02 * peri, true);
+                    
+                    // If it has 4 points, it's a strong candidate
+                    if (approx.rows === 4 && area > maxArea) {
+                        maxArea = area;
+                        bestPoints = [];
+                        for (let j = 0; j < 4; j++) {
+                            bestPoints.push({
+                                x: approx.data32S[j * 2] / scale,
+                                y: approx.data32S[j * 2 + 1] / scale
+                            });
+                        }
+                    }
+                    hull.delete();
+                    approx.delete();
+                }
+            }
+            
+            // Fallback: If no 4-point contour found, try the largest contour's rotated bounding box
+            if (!bestPoints) {
+                let largestArea = 0;
+                let largestIdx = -1;
+                for (let i = 0; i < contours.size(); ++i) {
+                    let area = cv.contourArea(contours.get(i));
+                    if (area > largestArea) {
+                        largestArea = area;
+                        largestIdx = i;
+                    }
+                }
+                
+                if (largestIdx !== -1) {
+                    let rotatedRect = cv.minAreaRect(contours.get(largestIdx));
+                    let vertices = cv.RotatedRect.points(rotatedRect);
+                    bestPoints = [];
+                    for (let i = 0; i < 4; i++) {
+                        bestPoints.push({
+                            x: vertices[i].x / scale,
+                            y: vertices[i].y / scale
+                        });
+                    }
+                }
+            }
+            
+            if (bestPoints) {
+                // Scale points to current canvas size
+                const canvasScaleX = canvas.width / src.cols;
+                const canvasScaleY = canvas.height / src.rows;
+                
+                state.points = sortPoints(bestPoints.map(p => ({
+                    x: p.x * canvasScaleX,
+                    y: p.y * canvasScaleY
+                })));
+                renderCanvas();
+                createHandles();
+            } else {
+                // Final fallback: default rectangle
+                const w = canvas.width;
+                const h = canvas.height;
+                const padding = 50;
+                state.points = [
+                    { x: padding, y: padding },
+                    { x: w - padding, y: padding },
+                    { x: w - padding, y: h - padding },
+                    { x: padding, y: h - padding }
+                ];
+                renderCanvas();
+                createHandles();
+            }
+            
+            // Cleanup
+            src.delete(); small.delete(); gray.delete(); clahe.delete(); enhanced.delete(); 
+            blurred.delete(); edged.delete(); thresh.delete();
+            contours.delete(); hierarchy.delete(); kernel.delete();
+        }
+
+        // --- OPENCV PERSPECTIVE TRANSFORM ---
+
+        function confirmScan() {
+            // 1. Get source points (scaled back to original image size)
+            const img = state.images[state.scanningSide];
+            const scaleX = img.width / canvas.width;
+            const scaleY = img.height / canvas.height;
+            
+            // Sort points: TL, TR, BR, BL
+            const sortedPoints = sortPoints(state.points.map(p => ({
+                x: p.x * scaleX,
+                y: p.y * scaleY
+            })));
+
+            // Save points for re-processing
+            state.scanPoints[state.scanningSide] = sortedPoints;
+
+            processAndSave(state.scanningSide);
+
+            if (state.mode === 'idcard' && state.scanningSide === 'front') {
+                startScanning('back');
+            } else {
+                goToStep(3);
+                updatePrintPreview();
+            }
+        }
+
+        function processAndSave(side) {
+            const img = state.images[side];
+            const sortedPoints = state.scanPoints[side];
+            if (!img || !sortedPoints) return;
+
+            const resultCanvas = document.createElement('canvas');
+            
+            // Set output dimensions based on mode and quality
+            let outWidth, outHeight;
+            const qFactor = state.highQuality ? 2 : 1;
+
+            if (state.mode === 'document') {
+                outWidth = 1240 * qFactor;
+                outHeight = 1754 * qFactor;
+            } else {
+                outWidth = 1012 * qFactor;
+                outHeight = 638 * qFactor;
+            }
+            
+            resultCanvas.width = outWidth;
+            resultCanvas.height = outHeight;
+
+            try {
+                processImage(img, sortedPoints, resultCanvas);
+                state.scanned[side] = resultCanvas.toDataURL('image/jpeg', state.highQuality ? 0.98 : 0.95);
+            } catch (err) {
+                console.error(err);
+                if (state.currentStep !== 3) alert("Error processing image. Please try again.");
+            }
+        }
+
+        async function toggleHighQuality() {
+            state.highQuality = document.getElementById('toggle-quality').checked;
+            
+            // Show loading state
+            const previewArea = document.getElementById('a4-page');
+            previewArea.style.opacity = '0.5';
+            previewArea.style.pointerEvents = 'none';
+
+            // Small delay to allow UI to update
+            await new Promise(r => setTimeout(r, 100));
+
+            // Re-process all scanned sides
+            if (state.scanned.front) processAndSave('front');
+            if (state.scanned.back) processAndSave('back');
+
+            updatePrintPreview();
+            
+            previewArea.style.opacity = '1';
+            previewArea.style.pointerEvents = 'auto';
+        }
+
+        function sortPoints(pts) {
+            // Sort by Y to find top and bottom
+            pts.sort((a, b) => a.y - b.y);
+            const top = pts.slice(0, 2).sort((a, b) => a.x - b.x);
+            const bottom = pts.slice(2, 4).sort((a, b) => a.x - b.x);
+            return [top[0], top[1], bottom[1], bottom[0]]; // TL, TR, BR, BL
+        }
+
+        function processImage(img, srcPts, dstCanvas, isPreview = false) {
+            let src = cv.imread(img);
+            
+            // 1. Handle Rotation
+            if (state.rotation !== 0) {
+                let rotated = new cv.Mat();
+                let center = new cv.Point(src.cols / 2, src.rows / 2);
+                let M = cv.getRotationMatrix2D(center, -state.rotation, 1);
+                
+                // Calculate new bounding box
+                let cos = Math.abs(Math.cos(state.rotation * Math.PI / 180));
+                let sin = Math.abs(Math.sin(state.rotation * Math.PI / 180));
+                let newW = src.cols * cos + src.rows * sin;
+                let newH = src.cols * sin + src.rows * cos;
+                
+                // Adjust rotation matrix to include translation
+                M.data64F[2] += (newW - src.cols) / 2;
+                M.data64F[5] += (newH - src.rows) / 2;
+                
+                cv.warpAffine(src, rotated, M, new cv.Size(newW, newH), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar());
+                src.delete();
+                src = rotated;
+                M.delete();
+            }
+
+            let dst = new cv.Mat();
+            let dsize = new cv.Size(dstCanvas.width, dstCanvas.height);
+            
+            if (!isPreview && srcPts) {
+                // 2. Perspective Transform (Crop)
+                let srcCoords = cv.matFromArray(4, 1, cv.CV_32FC2, [
+                    srcPts[0].x, srcPts[0].y,
+                    srcPts[1].x, srcPts[1].y,
+                    srcPts[2].x, srcPts[2].y,
+                    srcPts[3].x, srcPts[3].y
+                ]);
+                
+                let dstCoords = cv.matFromArray(4, 1, cv.CV_32FC2, [
+                    0, 0,
+                    dstCanvas.width, 0,
+                    dstCanvas.width, dstCanvas.height,
+                    0, dstCanvas.height
+                ]);
+
+                let M = cv.getPerspectiveTransform(srcCoords, dstCoords);
+                cv.warpPerspective(src, dst, M, dsize, cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar());
+                M.delete();
+                srcCoords.delete();
+                dstCoords.delete();
+            } else {
+                // For preview, just resize to fit canvas
+                cv.resize(src, dst, dsize, 0, 0, cv.INTER_LINEAR);
+            }
+
+            // 3. Apply Brightness & Contrast
+            if (state.brightness !== 0 || state.contrast !== 0) {
+                // alpha = contrast [1.0-3.0], beta = brightness [-100, 100]
+                let alpha = (state.contrast + 100) / 100; 
+                let beta = state.brightness;
+                dst.convertTo(dst, -1, alpha, beta);
+            }
+            
+            // 3.5 Apply Manual Sharpness
+            let finalSharpness = state.sharpness;
+            if (state.highQuality) finalSharpness += 30; // Extra boost for high quality
+
+            if (finalSharpness > 0) {
+                let blurred = new cv.Mat();
+                let sigma = Math.min(5, finalSharpness / 20); // Scale 0-100 to 0-5
+                cv.GaussianBlur(dst, blurred, new cv.Size(0, 0), sigma);
+                let amount = finalSharpness / 50; // Scale 0-100 to 0-2
+                cv.addWeighted(dst, 1 + amount, blurred, -amount, 0, dst);
+                blurred.delete();
+            }
+
+            // 4. Apply Modes
+            if (state.enhancement === 'magic') {
+                // Convert to RGB first for CLAHE
+                let rgb = new cv.Mat();
+                cv.cvtColor(dst, rgb, cv.COLOR_RGBA2RGB);
+                
+                // CLAHE on L channel
+                let lab = new cv.Mat();
+                cv.cvtColor(rgb, lab, cv.COLOR_RGB2Lab);
+                let channels = new cv.MatVector();
+                cv.split(lab, channels);
+                let clahe = new cv.CLAHE(2.0, new cv.Size(8, 8));
+                clahe.apply(channels.get(0), channels.get(0));
+                cv.merge(channels, lab);
+                cv.cvtColor(lab, rgb, cv.COLOR_Lab2RGB);
+                
+                // Sharpening
+                let blurred = new cv.Mat();
+                cv.GaussianBlur(rgb, blurred, new cv.Size(0, 0), 3);
+                cv.addWeighted(rgb, 1.5, blurred, -0.5, 0, rgb);
+                
+                cv.cvtColor(rgb, dst, cv.COLOR_RGB2RGBA);
+                
+                rgb.delete(); lab.delete(); channels.delete(); clahe.delete(); blurred.delete();
+            } else if (state.enhancement === 'clear') {
+                // Aggressive sharpening and contrast for text clarity
+                let rgb = new cv.Mat();
+                cv.cvtColor(dst, rgb, cv.COLOR_RGBA2RGB);
+                
+                // 1. Denoise slightly to avoid amplifying noise
+                let denoised = new cv.Mat();
+                cv.bilateralFilter(rgb, denoised, 5, 75, 75);
+                
+                // 2. Aggressive Sharpening (Unsharp Mask)
+                let blurred = new cv.Mat();
+                cv.GaussianBlur(denoised, blurred, new cv.Size(0, 0), 2);
+                cv.addWeighted(denoised, 2.0, blurred, -1.0, 0, rgb);
+                
+                // 3. Contrast Enhancement (CLAHE)
+                let lab = new cv.Mat();
+                cv.cvtColor(rgb, lab, cv.COLOR_RGB2Lab);
+                let channels = new cv.MatVector();
+                cv.split(lab, channels);
+                let clahe = new cv.CLAHE(3.0, new cv.Size(8, 8));
+                clahe.apply(channels.get(0), channels.get(0));
+                cv.merge(channels, lab);
+                cv.cvtColor(lab, rgb, cv.COLOR_Lab2RGB);
+                
+                cv.cvtColor(rgb, dst, cv.COLOR_RGB2RGBA);
+                
+                rgb.delete(); denoised.delete(); blurred.delete(); lab.delete(); channels.delete(); clahe.delete();
+            } else if (state.enhancement === 'bw') {
+                // High-quality Grayscale with slight smoothing to remove noise
+                cv.cvtColor(dst, dst, cv.COLOR_RGBA2GRAY);
+                let ksize = new cv.Size(3, 3);
+                cv.GaussianBlur(dst, dst, ksize, 0, 0, cv.BORDER_DEFAULT);
+                cv.cvtColor(dst, dst, cv.COLOR_GRAY2RGBA);
+            }
+
+            cv.imshow(dstCanvas, dst);
+
+            // Cleanup
+            src.delete(); dst.delete();
+        }
+
+        // --- STEP 3: PRINT LAYOUT LOGIC ---
+
+        function setLayout(mode) {
+            state.layout = mode;
+            document.querySelectorAll('.layout-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-blue-600', 'text-white', 'border-blue-600', 'shadow-md');
+                btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+            });
+            const activeBtn = document.getElementById(`layout-${mode}`);
+            activeBtn.classList.add('active', 'bg-blue-600', 'text-white', 'border-blue-600', 'shadow-md');
+            activeBtn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+            updatePrintPreview();
+        }
+
+        function updatePrintPreview() {
+            const container = document.getElementById('print-content');
+            const showBorder = document.getElementById('toggle-border').checked;
+            container.innerHTML = '';
+            
+            // Adjust layout classes
+            const isVertical = state.layout === 'vertical';
+            const isDocument = state.mode === 'document';
+            
+            // Use flex-nowrap for horizontal to force side-by-side preview
+            container.className = `w-full h-full p-4 md:p-10 flex ${isVertical ? 'flex-col' : 'flex-row flex-nowrap'} items-center justify-center gap-4 md:gap-8`;
+
+            const sides = isDocument ? ['front'] : ['front', 'back'];
+
+            sides.forEach(side => {
+                if (state.scanned[side]) {
+                    const img = document.createElement('img');
+                    img.src = state.scanned[side];
+                    
+                    if (isDocument) {
+                        // Document fills more of the page
+                        img.style.width = '85%';
+                        img.style.maxWidth = '500px';
+                    } else {
+                        if (isVertical) {
+                            img.style.width = '70%';
+                            img.style.maxWidth = '320px';
+                        } else {
+                            img.style.width = '45%';
+                            img.style.maxWidth = '260px';
+                        }
+                    }
+                    
+                    img.className = `shadow-md transition-all ${showBorder ? 'border-2 border-slate-400' : 'border-0'}`;
+                    container.appendChild(img);
+                }
+            });
+        }
+
+        // --- OUTPUT FEATURES ---
+
+        function loadImage(src) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = (err) => reject(err);
+                img.src = src;
+            });
+        }
+
+        async function downloadJPG() {
+            if (!state.scanned.front || (state.mode === 'idcard' && !state.scanned.back)) {
+                alert("Please complete scanning first.");
+                return;
+            }
+
+            try {
+                const printCanvas = document.createElement('canvas');
+                const ctx = printCanvas.getContext('2d');
+                
+                // A4 at 300 DPI: 2480 x 3508
+                printCanvas.width = 2480;
+                printCanvas.height = 3508;
+                
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, printCanvas.width, printCanvas.height);
+
+                const showBorder = document.getElementById('toggle-border').checked;
+                const margin = 200;
+                const gap = 150;
+
+                const frontImg = await loadImage(state.scanned.front);
+                ctx.strokeStyle = '#94a3b8'; // slate-400
+                ctx.lineWidth = 4;
+
+                if (state.mode === 'document') {
+                    // Document Layout (Centered and Large)
+                    const docW = 1800; // Large enough for A4
+                    const docH = (docW * frontImg.height) / frontImg.width;
+                    const x = (printCanvas.width - docW) / 2;
+                    const y = (printCanvas.height - docH) / 2;
+                    
+                    ctx.drawImage(frontImg, x, y, docW, docH);
+                    if (showBorder) ctx.strokeRect(x, y, docW, docH);
+                } else {
+                    // ID Card Layout
+                    const cardW = 1012; // 85.6mm at 300 DPI
+                    const cardH = 638;  // 53.98mm at 300 DPI
+                    const backImg = await loadImage(state.scanned.back);
+
+                    if (state.layout === 'vertical') {
+                        let x = (printCanvas.width - cardW) / 2;
+                        let y = margin;
+
+                        ctx.drawImage(frontImg, x, y, cardW, cardH);
+                        if (showBorder) ctx.strokeRect(x, y, cardW, cardH);
+                        
+                        y += cardH + gap;
+                        ctx.drawImage(backImg, x, y, cardW, cardH);
+                        if (showBorder) ctx.strokeRect(x, y, cardW, cardH);
+                    } else {
+                        // Horizontal (Side by Side)
+                        let totalW = (cardW * 2) + gap;
+                        let x = (printCanvas.width - totalW) / 2;
+                        let y = margin;
+
+                        ctx.drawImage(frontImg, x, y, cardW, cardH);
+                        if (showBorder) ctx.strokeRect(x, y, cardW, cardH);
+                        
+                        x += cardW + gap;
+                        ctx.drawImage(backImg, x, y, cardW, cardH);
+                        if (showBorder) ctx.strokeRect(x, y, cardW, cardH);
+                    }
+                }
+
+                const link = document.createElement('a');
+                link.download = `Scanned_${state.mode}.jpg`;
+                link.href = printCanvas.toDataURL('image/jpeg', 0.9);
+                link.click();
+            } catch (error) {
+                console.error("JPG Download Error:", error);
+                alert("Failed to generate JPG. Please try again.");
+            }
+        }
+
+        async function downloadPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'mm', 'a4');
+            const showBorder = document.getElementById('toggle-border').checked;
+
+            if (state.mode === 'document') {
+                const docW = 170; // mm
+                const img = await loadImage(state.scanned.front);
+                const docH = (docW * img.height) / img.width;
+                const x = (210 - docW) / 2;
+                const y = (297 - docH) / 2;
+                
+                doc.addImage(state.scanned.front, 'JPEG', x, y, docW, docH);
+                if (showBorder) doc.rect(x, y, docW, docH);
+            } else {
+                const cardW = 85.6;
+                const cardH = 53.98;
+                const margin = 20;
+
+                let x = (210 - cardW) / 2;
+                let y = margin;
+
+                if (state.layout === 'vertical') {
+                    doc.addImage(state.scanned.front, 'JPEG', x, y, cardW, cardH);
+                    if (showBorder) doc.rect(x, y, cardW, cardH);
+
+                    y += cardH + 10;
+                    doc.addImage(state.scanned.back, 'JPEG', x, y, cardW, cardH);
+                    if (showBorder) doc.rect(x, y, cardW, cardH);
+                } else {
+                    // Horizontal layout in PDF
+                    x = (210 - (cardW * 2 + 10)) / 2;
+                    y = margin;
+                    
+                    doc.addImage(state.scanned.front, 'JPEG', x, y, cardW, cardH);
+                    if (showBorder) doc.rect(x, y, cardW, cardH);
+
+                    x += cardW + 10;
+                    doc.addImage(state.scanned.back, 'JPEG', x, y, cardW, cardH);
+                    if (showBorder) doc.rect(x, y, cardW, cardH);
+                }
+            }
+
+            doc.save(`Scanned_${state.mode}.pdf`);
+        }
+
+        function triggerPrint() {
+            // Ensure the preview is updated before printing
+            updatePrintPreview();
+            setTimeout(() => {
+                window.print();
+            }, 500);
+        }
+
+        // --- UTILS ---
+
+        function goToStep(step) {
+            Object.values(steps).forEach(s => {
+                s.classList.add('hidden-step');
+                s.classList.remove('active-step');
+            });
+            steps[step].classList.remove('hidden-step');
+            steps[step].classList.add('active-step');
+            state.currentStep = step;
+            
+            // Update Progress Bar
+            const progressLine = document.getElementById('progress-line');
+            const stepDots = [
+                document.getElementById('step-dot-1'),
+                document.getElementById('step-dot-2'),
+                document.getElementById('step-dot-3')
+            ];
+            
+            const progressWidth = ((step - 1) / 2) * 100;
+            progressLine.style.width = `${progressWidth}%`;
+            
+            stepDots.forEach((dot, i) => {
+                if (i + 1 < step) {
+                    dot.classList.remove('bg-white', 'border-slate-200', 'text-slate-400', 'bg-blue-600', 'text-white', 'border-blue-600');
+                    dot.classList.add('bg-emerald-500', 'text-white', 'border-emerald-500');
+                    dot.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i>';
+                } else if (i + 1 === step) {
+                    dot.classList.remove('bg-white', 'border-slate-200', 'text-slate-400', 'bg-emerald-500', 'text-white', 'border-emerald-500');
+                    dot.classList.add('bg-blue-600', 'text-white', 'border-blue-600', 'shadow-lg', 'shadow-blue-200');
+                    dot.innerHTML = i + 1;
+                } else {
+                    dot.classList.remove('bg-blue-600', 'text-white', 'border-blue-600', 'bg-emerald-500', 'border-emerald-500', 'shadow-lg', 'shadow-blue-200');
+                    dot.classList.add('bg-white', 'border-2', 'border-slate-200', 'text-slate-400');
+                    dot.innerHTML = i + 1;
+                }
+            });
+            if (window.lucide) lucide.createIcons();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        document.getElementById("menuBtn").addEventListener("click", function () {
+    document.getElementById("mobileMenu").classList.toggle("hidden");
+});
+    </script>
+
+<iframe frameborder="0" scrolling="no" style="background-color: transparent; border: 0px; display: none;"></iframe><div id="GOOGLE_INPUT_CHEXT_FLAG" input="" input_stat="{&quot;tlang&quot;:true,&quot;tsbc&quot;:true,&quot;pun&quot;:true,&quot;mk&quot;:true,&quot;ss&quot;:true}" style="display: none;"></div></body></html>
